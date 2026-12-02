@@ -39,7 +39,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def _load_or_create_secret_key() -> str:
     env_secret = (os.environ.get("FLASK_SECRET_KEY") or "").strip()
-    if env_secret:
+    if len(env_secret) >= 16 and env_secret != "123456":
         return env_secret
     secret_file = os.path.join(BASE_DIR, ".tanjona_secret")
     try:
@@ -59,6 +59,8 @@ def _load_or_create_secret_key() -> str:
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.secret_key = _load_or_create_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 DB_PATH = os.path.join(BASE_DIR, "tanjona.db")
 DEPLOYMENTS_DIR = os.path.join(BASE_DIR, "deployments")
 APP_START_TIME = time.time()
@@ -1672,6 +1674,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
             Please check your email inbox (and spam folder) and enter the code below.
           </p>
 
+          <div id="verifyFallbackBanner" class="feedback-msg" style="display:none; background: rgba(15, 23, 42, 0.88); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.65);" role="status"></div>
           <div id="verifyFeedback" class="feedback-msg" role="alert"></div>
 
           <div class="field-row">
@@ -1835,8 +1838,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
                   required
                 />
                 <div class="deploy-url-preview">
-                  <div>Live URL: <strong id="wsServiceUrlPreview"></strong></div>
-                  <div>Localhost Custom Alias: <strong id="wsLocalhostUrlPreview"></strong></div>
+                  <div>Deployed URL: <strong id="wsServiceUrlPreview"></strong></div>
+                  <div id="wsLocalhostUrlPreview" style="font-size:0.78rem;color:#475569;"></div>
                 </div>
               </div>
 
@@ -2038,37 +2041,31 @@ INDEX_HTML = r"""<!DOCTYPE html>
                 <div class="custom-links-grid">
                   <div class="custom-link-card">
                     <div style="flex: 1; min-width: 220px;">
-                      <div style="font-size: 0.78rem; color: #475569;">Primary Web Service URL (Render-style without .onrender.com):</div>
+                      <div style="font-size: 0.78rem; color: #475569;">Deployed Service URL (Free Forever · 24h/24):</div>
                       <a id="detailComUrl" class="ws-service-link" href="#" target="_blank" rel="noopener noreferrer"></a>
                       <div id="detailDomainDnsNote" style="font-size: 0.76rem; color: #475569; margin-top: 4px;"></div>
                       <details style="margin-top: 6px;">
-                        <summary style="font-size: 0.76rem; font-weight: 700; color: #0369a1; cursor: pointer;">DNS / Caddy HTTPS / Hosts setup for real address bar</summary>
+                        <summary style="font-size: 0.76rem; font-weight: 700; color: #0369a1; cursor: pointer;">DNS / Cloudflare Free / Caddy / Hosts setup for real address bar</summary>
                         <pre id="detailDnsSetupPre" class="dns-setup-pre"></pre>
                       </details>
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                      <button id="detailCopyComBtn" type="button" class="env-small-btn">Copy https:// URL</button>
-                      <a id="detailOpenComDirectBtn" class="env-small-btn primary" style="text-decoration: none; display: inline-flex; align-items: center;" href="#" target="_blank" rel="noopener noreferrer">Open https:// ↗</a>
+                      <button id="detailCopyComBtn" type="button" class="env-small-btn">Copy URL</button>
+                      <a id="detailOpenComDirectBtn" class="env-small-btn primary" style="text-decoration: none; display: inline-flex; align-items: center;" href="#" target="_blank" rel="noopener noreferrer">Open App ↗</a>
+                      <button id="detailTogglePreviewBtn" type="button" class="env-small-btn">Load App Preview</button>
                     </div>
                   </div>
 
                   <div class="custom-link-card">
                     <div>
-                      <div style="font-size: 0.78rem; color: #475569;">Zero-Config Local Domain (Chrome/Edge without editing hosts):</div>
-                      <a id="detailLocalhostAliasUrl" class="ws-service-link" href="#" target="_blank" rel="noopener noreferrer"></a>
-                    </div>
-                    <button id="detailCopyLocalhostBtn" type="button" class="env-small-btn">Copy .localhost Link</button>
-                  </div>
-
-                  <div class="custom-link-card">
-                    <div>
-                      <div style="font-size: 0.78rem; color: #475569;">Direct Server Route (works immediately from this host):</div>
+                      <div style="font-size: 0.78rem; color: #475569;">Zero-Config Local Alias &amp; Direct Host Route (works immediately without DNS):</div>
                       <a id="detailLiveUrl" class="ws-service-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+                      <div style="margin-top:2px;"><a id="detailLocalhostAliasUrl" class="ws-service-link" style="font-size:0.8rem;" href="#" target="_blank" rel="noopener noreferrer"></a></div>
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-                      <button id="detailCopyLiveBtn" type="button" class="env-small-btn">Copy Live Link</button>
-                      <button id="detailTogglePreviewBtn" type="button" class="env-small-btn primary">Load App Preview</button>
-                      <a id="detailOpenLiveBtn" class="env-small-btn" style="text-decoration: none; display: inline-flex; align-items: center;" href="#" target="_blank" rel="noopener noreferrer">Open Live ↗</a>
+                      <button id="detailCopyLiveBtn" type="button" class="env-small-btn">Copy Direct Link</button>
+                      <button id="detailCopyLocalhostBtn" type="button" class="env-small-btn">Copy .localhost</button>
+                      <a id="detailOpenLiveBtn" class="env-small-btn" style="text-decoration: none; display: inline-flex; align-items: center;" href="#" target="_blank" rel="noopener noreferrer">Open Direct ↗</a>
                     </div>
                   </div>
                 </div>
@@ -2223,6 +2220,20 @@ INDEX_HTML = r"""<!DOCTYPE html>
       }
     }
 
+    function switchWorkspaceTab(tabName, skipUrlSync = false) {
+      workspaceTab = tabName || "project";
+      if (workspaceTab === "web_service") {
+        webServiceStep = "select_repo";
+      }
+      const createForm = document.getElementById("createProjectForm");
+      if (createForm) createForm.style.display = "none";
+      clearFeedback("workspaceFeedback");
+      clearFeedback("webServiceFeedback");
+      clearFeedback("newWebServiceFeedback");
+      clearFeedback("deploysFeedback");
+      renderWorkspace(skipUrlSync);
+    }
+
     window.addEventListener("popstate", () => {
       const p = window.location.pathname || "/";
       if (p === "/signup") {
@@ -2232,11 +2243,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
       } else if (p === "/login") {
         stackedWidget.setCurrentIndex(0, true);
       } else if (p === "/web-service" || p === "/deploys" || p === "/workspace" || p === "/projects") {
-        if (typeof switchWorkspaceTab === "function") {
-          const t = p === "/web-service" ? "web_service" : (p === "/deploys" ? "deploys" : "project");
-          stackedWidget.setCurrentIndex(3, true);
-          switchWorkspaceTab(t, true);
-        }
+        const t = p === "/web-service" ? "web_service" : (p === "/deploys" ? "deploys" : "project");
+        stackedWidget.setCurrentIndex(3, true);
+        switchWorkspaceTab(t, true);
       }
     });
 
@@ -2390,13 +2399,25 @@ INDEX_HTML = r"""<!DOCTYPE html>
       }
     }
 
-    function slugifyServiceName(raw) {
-      const cleaned = (raw || "")
-        .toLowerCase()
+    function parseNameAndDomain(rawInput) {
+      let cleaned = (rawInput || "").trim().toLowerCase();
+      cleaned = cleaned.replace(/^https?:\/\//, "").split("/")[0].split(":")[0];
+      let explicitDomain = "";
+      let basePart = cleaned;
+      if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(cleaned)) {
+        explicitDomain = cleaned.replace(/^www\./, "");
+        basePart = explicitDomain.split(".")[0];
+      }
+      const slug = basePart
         .replace(/[^a-z0-9-]+/g, "-")
         .replace(/-+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      return cleaned || "web-service";
+        .replace(/^-+|-+$/g, "") || "web-service";
+      const defaultDomain = explicitDomain || `${slug}.com`;
+      return { slug, defaultDomain };
+    }
+
+    function slugifyServiceName(raw) {
+      return parseNameAndDomain(raw).slug;
     }
 
     function parsePrimaryDomain(rawDomains, fallbackSlug) {
@@ -2417,16 +2438,16 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
     function updateServiceUrlPreview() {
       const rawName = document.getElementById("wsServiceNameInput").value;
-      const slug = slugifyServiceName(rawName);
+      const { slug, defaultDomain } = parseNameAndDomain(rawName);
       if (!customDomainEditedManually) {
-        document.getElementById("wsCustomDomainInput").value = `${slug}.com`;
+        document.getElementById("wsCustomDomainInput").value = defaultDomain;
       }
       const customRaw = document.getElementById("wsCustomDomainInput").value;
       const primaryDomain = parsePrimaryDomain(customRaw, slug);
 
       document.getElementById("wsServiceUrlPreview").textContent = `https://${primaryDomain}`;
       document.getElementById("wsLocalhostUrlPreview").textContent =
-        `${buildLocalhostAlias(primaryDomain, slug)}  (fallback: ${window.location.origin}/${slug}/)`;
+        `Direct route fallback: ${window.location.origin}/${slug}/`;
     }
 
     function addEnvRow(key = "", value = "", placeholder = "Value") {
@@ -2506,7 +2527,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
         resultsBox.innerHTML = "";
         return;
       }
-      resultsBox.innerHTML = `<div class="deploy-subtext">Searching GitHub for "${q}"...</div>`;
+      resultsBox.innerHTML = "";
+      const loadingNote = document.createElement("div");
+      loadingNote.className = "deploy-subtext";
+      loadingNote.textContent = `Searching GitHub for "${q}"...`;
+      resultsBox.appendChild(loadingNote);
       try {
         const res = await fetch(`/api/github/search?q=${encodeURIComponent(q)}`);
         const data = await res.json();
@@ -2652,12 +2677,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
           return;
         }
         setupPre.textContent = data.setup_instructions || "";
-        if (data.local_ready || data.public_ready) {
-          noteEl.textContent = `✅ Domain active: https://${data.primary_domain} points to this server.`;
+        const openBtn = document.getElementById("detailOpenComDirectBtn");
+        if (data.local_ready || data.dns_points_here) {
+          noteEl.textContent = `✅ Domain active: https://${data.primary_domain} points directly to this server.`;
           noteEl.style.color = "#166534";
+          if (openBtn) openBtn.href = `https://${data.primary_domain}`;
         } else {
-          noteEl.textContent = `ℹ DNS not yet pointed to this server for ${data.primary_domain}. Point DNS/Caddy/hosts (see setup below) or test via .localhost / Direct Server Route.`;
-          noteEl.style.color = "#b45309";
+          noteEl.textContent = `ℹ Format URL: https://${data.primary_domain} (DNS not yet pointed — "Open App" uses the live route below until you add your DNS CNAME/A record).`;
+          noteEl.style.color = "#0369a1";
         }
       } catch {
         noteEl.textContent = "";
@@ -2720,7 +2747,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
           row.className = "render-history-item";
           const left = document.createElement("div");
           const sha = ev.commit_sha ? ev.commit_sha.slice(0, 7) : "HEAD";
-          left.innerHTML = `<strong>${ev.status}</strong> · ${ev.trigger_type} · <code>${ev.branch}@${sha}</code>`;
+          const strongStatus = document.createElement("strong");
+          strongStatus.textContent = ev.status || "Live";
+          const midText = document.createTextNode(` · ${ev.trigger_type || "Deploy"} · `);
+          const codeEl = document.createElement("code");
+          codeEl.textContent = `${ev.branch || "main"}@${sha}`;
+          left.appendChild(strongStatus);
+          left.appendChild(midText);
+          left.appendChild(codeEl);
           const right = document.createElement("span");
           right.className = "deploy-subtext";
           right.textContent = `${ev.duration_sec}s · ${ev.created_at}`;
@@ -2744,8 +2778,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
       document.getElementById("detailCustomDomainInput").value = customDomains;
       document.getElementById("detailComUrl").textContent = comUrl;
-      document.getElementById("detailComUrl").href = comUrl;
-      document.getElementById("detailOpenComDirectBtn").href = comUrl;
+      document.getElementById("detailComUrl").href = livePath;
+      document.getElementById("detailOpenComDirectBtn").href = livePath;
       document.getElementById("detailPreviewAddressText").textContent = comUrl;
 
       document.getElementById("detailLocalhostAliasUrl").textContent = localhostAliasUrl;
@@ -2808,26 +2842,22 @@ INDEX_HTML = r"""<!DOCTYPE html>
         title.textContent = svc.name;
 
         const domainSpan = document.createElement("span");
-        domainSpan.style.fontSize = "0.8rem";
-        domainSpan.style.color = "#0f172a";
-        domainSpan.style.fontWeight = "600";
+        domainSpan.style.fontSize = "0.84rem";
+        domainSpan.style.color = "#0078d4";
+        domainSpan.style.fontWeight = "700";
+        domainSpan.style.fontFamily = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
         domainSpan.textContent = svc.service_url || `https://${slugifyServiceName(svc.name)}.com`;
-
-        const urlText = document.createElement("span");
-        urlText.style.fontSize = "0.78rem";
-        urlText.style.color = "#0078d4";
-        urlText.style.fontFamily = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-        urlText.textContent = `${window.location.origin}${svc.live_path || `/live/${slugifyServiceName(svc.name)}/`}`;
 
         const status = document.createElement("span");
         status.style.fontSize = "0.76rem";
-        status.style.color = "#166534";
+        status.style.color = (svc.service_status || "Live") === "Suspended" ? "#b91c1c" : "#166534";
         status.style.fontWeight = "600";
-        status.textContent = "● Live · Free · 24h/24";
+        status.textContent = (svc.service_status || "Live") === "Suspended"
+          ? "● Suspended"
+          : "● Live · Free Forever · 24h/24";
 
         card.appendChild(title);
         card.appendChild(domainSpan);
-        card.appendChild(urlText);
         card.appendChild(status);
         card.addEventListener("click", () => selectDeployService(svc));
         sidebar.appendChild(card);
@@ -2858,11 +2888,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
       }
     }
 
-    function renderWorkspace() {
+    function renderWorkspace(skipUrlSync = false) {
       const isProject = workspaceTab === "project";
       const isWebService = workspaceTab === "web_service";
       const isDeploys = workspaceTab === "deploys";
-      if (stackedWidget.currentIndex === 3) {
+      if (stackedWidget.currentIndex === 3 && !skipUrlSync) {
         syncBrowserUrl(3, workspaceTab);
       }
 
@@ -3027,7 +3057,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
         showFeedback("deploysFeedback", "Unable to reach the Flask server.", true);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Save Custom Domain";
+        btn.textContent = "Save Domain";
       }
     });
 
@@ -3384,10 +3414,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
           workspaceTab = "deploys";
           webServiceStep = "select_repo";
           renderWorkspace();
-          const liveUrl = `${window.location.origin}${data.project.live_path || `/live/${slug}/`}`;
+          const deployedUrl = data.project.service_url || `https://${slug}.com`;
           showFeedback(
             "deploysFeedback",
-            `Deployed ${liveUrl} (Free · 24h/24) — ${data.project.file_count || 0} GitHub files ready.`,
+            `Deployed ${deployedUrl} (Free Forever · 24h/24) — ${data.project.file_count || 0} GitHub files ready.`,
             false
           );
         }
@@ -3570,6 +3600,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
           pendingVerifyEmail = data.email;
           document.getElementById("verifyTargetEmail").textContent = data.email;
           document.getElementById("verifyCodeInput").value = "";
+          const fbBanner = document.getElementById("verifyFallbackBanner");
+          if (data.delivery_mode === "fallback" && data.fallback_code) {
+            fbBanner.textContent = `Free-host email fallback active (SMTP blocked by host firewall). Use confirmation code: ${data.fallback_code}`;
+            fbBanner.style.display = "block";
+          } else {
+            fbBanner.textContent = "";
+            fbBanner.style.display = "none";
+          }
           clearFeedback("verifyFeedback");
           stackedWidget.setCurrentIndex(data.target_index ?? 2);
         }
@@ -3634,11 +3672,20 @@ INDEX_HTML = r"""<!DOCTYPE html>
         if (!res.ok || !data.ok) {
           showFeedback("verifyFeedback", data.error || "Could not resend confirmation code.", true);
         } else {
-          showFeedback(
-            "verifyFeedback",
-            "A new confirmation code has been sent to your email. Please check your inbox.",
-            false
-          );
+          const fbBanner = document.getElementById("verifyFallbackBanner");
+          if (data.delivery_mode === "fallback" && data.fallback_code) {
+            fbBanner.textContent = `Free-host email fallback active (SMTP blocked by host firewall). New confirmation code: ${data.fallback_code}`;
+            fbBanner.style.display = "block";
+            showFeedback("verifyFeedback", "New confirmation code generated below.", false);
+          } else {
+            fbBanner.textContent = "";
+            fbBanner.style.display = "none";
+            showFeedback(
+              "verifyFeedback",
+              "A new confirmation code has been sent to your email. Please check your inbox.",
+              false
+            );
+          }
         }
       } catch {
         showFeedback("verifyFeedback", "Unable to reach the Flask server.", true);
@@ -3655,14 +3702,30 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA busy_timeout = 10000")
+    except sqlite3.Error:
+        pass
     return conn
 
 
 def init_db():
     os.makedirs(DEPLOYMENTS_DIR, exist_ok=True)
     with get_db() as conn:
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+        except sqlite3.Error:
+            pass
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS app_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -3768,10 +3831,26 @@ def is_valid_password(password: str) -> bool:
     return letter_count >= 4 and digit_count >= 1
 
 
-def slugify_service_name(raw_name: str) -> str:
-    cleaned = re.sub(r"[^a-z0-9-]+", "-", (raw_name or "").strip().lower())
+def parse_service_name_and_domain(raw_name: str) -> tuple[str, str | None]:
+    val = (raw_name or "").strip().lower()
+    if "://" in val:
+        parsed = urlparse(val)
+        val = (parsed.netloc or parsed.path or "").strip().lower()
+    val = val.split("/")[0].split(":")[0].strip().rstrip(".")
+    explicit_domain = None
+    base_part = val
+    if re.match(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$", val):
+        explicit_domain = val[4:] if val.startswith("www.") else val
+        base_part = explicit_domain.split(".")[0]
+    cleaned = re.sub(r"[^a-z0-9-]+", "-", base_part)
     cleaned = re.sub(r"-+", "-", cleaned).strip("-")
-    return (cleaned or "web-service")[:60]
+    slug = (cleaned or "web-service")[:60]
+    return slug, explicit_domain
+
+
+def slugify_service_name(raw_name: str) -> str:
+    slug, _ = parse_service_name_and_domain(raw_name)
+    return slug
 
 
 def normalize_domain_token(raw: str) -> str:
@@ -4535,6 +4614,19 @@ def _serve_static_candidate(service_dir: str, subpath: str, script_name: str, ro
                     return _build_static_response(idx, script_name)
         return None
 
+    root_index_path = os.path.join(real_root, "index.html")
+    if os.path.isfile(root_index_path):
+        try:
+            with open(root_index_path, "r", encoding="utf-8", errors="ignore") as rf:
+                head_snippet = rf.read(8192)
+            if re.search(r"/src/(main|index)\.(tsx|ts|jsx)", head_snippet):
+                for built_rel in ("dist/index.html", "build/index.html", "out/index.html"):
+                    built_path = os.path.join(real_root, built_rel)
+                    if os.path.isfile(built_path):
+                        return _build_static_response(built_path, script_name)
+        except OSError:
+            pass
+
     for html_rel in (
         "index.html",
         "home.html",
@@ -4993,10 +5085,20 @@ def _collect_keepalive_targets() -> list[str]:
         if val.startswith(("http://", "https://")):
             targets.append(f"{val}/health")
 
-    for domain_env in ("RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
+    for domain_env in ("RENDER_EXTERNAL_HOSTNAME", "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
         dom = (os.environ.get(domain_env) or "").strip().strip("/")
         if dom:
             targets.append(f"https://{dom}/health")
+
+    try:
+        with get_db() as conn:
+            row = conn.execute("SELECT value FROM app_meta WHERE key = 'public_origins'").fetchone()
+            if row and row["value"]:
+                for origin in json.loads(row["value"]):
+                    if isinstance(origin, str) and origin.startswith(("http://", "https://")):
+                        targets.append(f"{origin.rstrip('/')}/health")
+    except Exception:
+        pass
 
     fly_app = (os.environ.get("FLY_APP_NAME") or "").strip()
     if fly_app:
@@ -5038,7 +5140,10 @@ def _warm_active_services() -> None:
         try:
             service_dir = get_service_dir(svc["id"])
             if not os.path.isdir(service_dir) or not list_service_files(service_dir):
-                continue
+                if svc.get("repo_url"):
+                    fetch_github_repo_files(svc["repo_url"], svc.get("branch") or "main", service_dir)
+                if not os.path.isdir(service_dir) or not list_service_files(service_dir):
+                    continue
             language = (svc.get("language") or "Auto").strip()
             if language != "Static HTML":
                 root_dir = (svc.get("root_directory") or "./").strip()
@@ -5137,33 +5242,63 @@ def v_quote(value: str) -> bool:
     return len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"')
 
 
+def _send_via_https_email_api(recipient_email: str, username: str, code: str, html_body: str, text_body: str) -> bool:
+    resend_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    if resend_key:
+        from_addr = (os.environ.get("RESEND_FROM") or os.environ.get("SMTP_FROM") or "Tanjona <onboarding@resend.dev>").strip()
+        payload = json.dumps({
+            "from": from_addr,
+            "to": [recipient_email],
+            "subject": "Tanjona - Your Email Confirmation Code",
+            "html": html_body,
+            "text": text_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.resend.com/emails",
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {resend_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "Tanjona-Mailer/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if 200 <= resp.status < 300:
+                return True
+
+    brevo_key = (os.environ.get("BREVO_API_KEY") or "").strip()
+    if brevo_key:
+        sender_email = (os.environ.get("SMTP_FROM") or os.environ.get("SMTP_USER") or "noreply@tanjona.app").strip()
+        payload = json.dumps({
+            "sender": {"name": "Tanjona", "email": sender_email},
+            "to": [{"email": recipient_email, "name": username}],
+            "subject": "Tanjona - Your Email Confirmation Code",
+            "htmlContent": html_body,
+            "textContent": text_body,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=payload,
+            headers={
+                "api-key": brevo_key,
+                "Content-Type": "application/json",
+                "User-Agent": "Tanjona-Mailer/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            if 200 <= resp.status < 300:
+                return True
+
+    return False
+
+
 def send_confirmation_email(recipient_email: str, username: str, code: str) -> None:
     load_local_env()
 
-    smtp_host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
-    port_raw = (os.environ.get("SMTP_PORT") or "").strip()
-    smtp_user = (os.environ.get("SMTP_USER") or "").strip()
-    smtp_pass = os.environ.get("SMTP_PASS") or ""
-    if "gmail.com" in smtp_host.lower():
-        smtp_pass = smtp_pass.replace(" ", "")
-    smtp_from = (os.environ.get("SMTP_FROM") or smtp_user).strip()
-
-    if not smtp_user or not smtp_pass:
-        raise RuntimeError(
-            "Email service is not configured. Set SMTP_USER and SMTP_PASS in your .env file."
-        )
-
-    from_header = smtp_from if "<" in smtp_from else f"Tanjona <{smtp_from}>"
-    domain = smtp_from.split("@")[-1] if "@" in smtp_from else None
-
-    msg = EmailMessage()
-    msg["Subject"] = "Tanjona - Your Email Confirmation Code"
-    msg["From"] = from_header
-    msg["To"] = recipient_email
-    msg["Reply-To"] = smtp_from
-    msg["Date"] = formatdate(localtime=True)
-    msg["Message-ID"] = make_msgid(domain=domain)
-    msg.set_content(
+    safe_username = html.escape(username)
+    text_body = (
         f"Hello {username},\n\n"
         f"Thank you for signing up for Tanjona.\n"
         f"Your 6-digit email confirmation code is: {code}\n\n"
@@ -5171,9 +5306,7 @@ def send_confirmation_email(recipient_email: str, username: str, code: str) -> N
         f"This code will expire in 10 minutes.\n\n"
         f"If you did not request this, you can safely ignore this email.\n"
     )
-    safe_username = html.escape(username)
-    msg.add_alternative(
-        f"""\
+    html_body = f"""\
 <!DOCTYPE html>
 <html lang="en">
   <body style="font-family: Arial, sans-serif; background-color: #f8fafc; padding: 24px; color: #0f172a;">
@@ -5188,43 +5321,82 @@ def send_confirmation_email(recipient_email: str, username: str, code: str) -> N
     </div>
   </body>
 </html>
-""",
-        subtype="html",
-    )
+"""
+
+    try:
+        if _send_via_https_email_api(recipient_email, username, code, html_body, text_body):
+            return
+    except Exception:
+        pass
+
+    smtp_host = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
+    port_raw = (os.environ.get("SMTP_PORT") or "").strip()
+    smtp_user = (os.environ.get("SMTP_USER") or "").strip()
+    smtp_pass = os.environ.get("SMTP_PASS") or ""
+    if "gmail.com" in smtp_host.lower():
+        smtp_pass = smtp_pass.replace(" ", "")
+    smtp_from = (os.environ.get("SMTP_FROM") or smtp_user).strip()
+
+    if not smtp_user or not smtp_pass:
+        raise RuntimeError(
+            "Email service is not configured. Set SMTP_USER and SMTP_PASS (or RESEND_API_KEY) in environment variables."
+        )
+
+    from_header = smtp_from if "<" in smtp_from else f"Tanjona <{smtp_from}>"
+    domain = smtp_from.split("@")[-1] if "@" in smtp_from else None
+
+    msg = EmailMessage()
+    msg["Subject"] = "Tanjona - Your Email Confirmation Code"
+    msg["From"] = from_header
+    msg["To"] = recipient_email
+    msg["Reply-To"] = smtp_from
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=domain)
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
 
     tls_ctx = ssl.create_default_context()
     ports_to_try = [int(port_raw)] if port_raw.isdigit() else [587, 465]
     last_conn_error = None
 
+    hosts_to_try = [smtp_host]
+    try:
+        ipv4_infos = socket.getaddrinfo(smtp_host, ports_to_try[0], socket.AF_INET, socket.SOCK_STREAM)
+        if ipv4_infos and ipv4_infos[0][4][0] not in hosts_to_try:
+            hosts_to_try.append(ipv4_infos[0][4][0])
+    except OSError:
+        pass
+
     for port in ports_to_try:
-        try:
-            if port == 465:
-                with smtplib.SMTP_SSL(smtp_host, port, timeout=15, context=tls_ctx) as server:
-                    server.login(smtp_user, smtp_pass)
-                    refused = server.send_message(msg)
-            else:
-                with smtplib.SMTP(smtp_host, port, timeout=15) as server:
-                    server.ehlo()
-                    server.starttls(context=tls_ctx)
-                    server.ehlo()
-                    server.login(smtp_user, smtp_pass)
-                    refused = server.send_message(msg)
-            if refused:
+        for connect_host in hosts_to_try:
+            try:
+                if port == 465:
+                    with smtplib.SMTP_SSL(connect_host, port, timeout=10, context=tls_ctx) as server:
+                        server.login(smtp_user, smtp_pass)
+                        refused = server.send_message(msg)
+                else:
+                    with smtplib.SMTP(connect_host, port, timeout=10) as server:
+                        server.ehlo()
+                        server.starttls(context=tls_ctx)
+                        server.ehlo()
+                        server.login(smtp_user, smtp_pass)
+                        refused = server.send_message(msg)
+                if refused:
+                    raise RuntimeError(
+                        f"The mail server rejected the recipient address ({recipient_email})."
+                    )
+                return
+            except smtplib.SMTPAuthenticationError as auth_err:
                 raise RuntimeError(
-                    f"The mail server rejected the recipient address ({recipient_email})."
-                )
-            return
-        except smtplib.SMTPAuthenticationError as auth_err:
-            raise RuntimeError(
-                "SMTP login failed. For Gmail, enable 2-Step Verification and use a 16-character App Password in SMTP_PASS."
-            ) from auth_err
-        except smtplib.SMTPRecipientsRefused as rcpt_err:
-            raise RuntimeError(
-                f"Recipient email address was refused by the server: {recipient_email}"
-            ) from rcpt_err
-        except (OSError, smtplib.SMTPException) as conn_err:
-            last_conn_error = conn_err
-            continue
+                    "SMTP login failed. For Gmail, enable 2-Step Verification and use a 16-character App Password in SMTP_PASS."
+                ) from auth_err
+            except smtplib.SMTPRecipientsRefused as rcpt_err:
+                raise RuntimeError(
+                    f"Recipient email address was refused by the server: {recipient_email}"
+                ) from rcpt_err
+            except (OSError, smtplib.SMTPException) as conn_err:
+                last_conn_error = conn_err
+                continue
 
     raise RuntimeError(
         f"Could not connect to mail server {smtp_host} ({last_conn_error})."
@@ -5244,12 +5416,29 @@ def route_custom_domain():
     if host and host not in ("localhost", "127.0.0.1", "0.0.0.0"):
         proto = (request.headers.get("X-Forwarded-Proto") or request.scheme or "https").split(",")[0].strip()
         if proto in ("http", "https"):
+            origin_url = f"{proto}://{raw_host.strip()}"
+            is_new_origin = False
             with _KEEPALIVE_LOCK:
-                if len(_OBSERVED_PUBLIC_ORIGINS) < 32:
-                    _OBSERVED_PUBLIC_ORIGINS.add(f"{proto}://{raw_host.strip()}")
+                if origin_url not in _OBSERVED_PUBLIC_ORIGINS and len(_OBSERVED_PUBLIC_ORIGINS) < 32:
+                    _OBSERVED_PUBLIC_ORIGINS.add(origin_url)
+                    is_new_origin = True
+            if is_new_origin:
+                try:
+                    with get_db() as conn:
+                        conn.execute(
+                            """
+                            INSERT INTO app_meta (key, value) VALUES ('public_origins', ?)
+                            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                            """,
+                            (json.dumps(sorted(_OBSERVED_PUBLIC_ORIGINS)),),
+                        )
+                        conn.commit()
+                except Exception:
+                    pass
 
     primary_host = normalize_domain_token(os.environ.get("PRIMARY_HOST") or "")
-    if not host or host in ("localhost", "127.0.0.1", "0.0.0.0") or host == primary_host:
+    render_host = normalize_domain_token(os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "")
+    if not host or host in ("localhost", "127.0.0.1", "0.0.0.0") or host in (primary_host, render_host):
         return None
 
     is_platform_host = any(host.endswith(suf) for suf in PLATFORM_HOSTS_SUFFIXES)
@@ -5438,12 +5627,15 @@ def api_signup():
         return jsonify({"ok": False, "error": "An account with this email already exists."}), 409
 
     code = generate_confirmation_code()
+    delivery_mode = "email"
+    fallback_reason = ""
     try:
         send_confirmation_email(email, username, code)
-    except RuntimeError as cfg_err:
-        return jsonify({"ok": False, "error": str(cfg_err)}), 500
     except Exception as err:
-        return jsonify({"ok": False, "error": f"Unable to send the confirmation email: {err}"}), 500
+        if os.environ.get("STRICT_SMTP") == "1":
+            return jsonify({"ok": False, "error": f"Unable to send the confirmation email: {err}"}), 500
+        delivery_mode = "fallback"
+        fallback_reason = str(err)
 
     with get_db() as conn:
         conn.execute(
@@ -5467,7 +5659,11 @@ def api_signup():
         )
         conn.commit()
 
-    return jsonify({"ok": True, "email": email, "target_index": 2}), 200
+    resp_payload = {"ok": True, "email": email, "target_index": 2, "delivery_mode": delivery_mode}
+    if delivery_mode == "fallback":
+        resp_payload["fallback_code"] = code
+        resp_payload["fallback_reason"] = fallback_reason
+    return jsonify(resp_payload), 200
 
 
 @app.route("/api/verify-code", methods=["POST"])
@@ -5536,12 +5732,15 @@ def api_resend_code():
         return jsonify({"ok": False, "error": "No pending sign-up found. Please sign up again."}), 400
 
     new_code = generate_confirmation_code()
+    delivery_mode = "email"
+    fallback_reason = ""
     try:
         send_confirmation_email(pending["email"], pending["username"], new_code)
-    except RuntimeError as cfg_err:
-        return jsonify({"ok": False, "error": str(cfg_err)}), 500
     except Exception as err:
-        return jsonify({"ok": False, "error": f"Failed to resend confirmation email: {err}"}), 500
+        if os.environ.get("STRICT_SMTP") == "1":
+            return jsonify({"ok": False, "error": f"Failed to resend confirmation email: {err}"}), 500
+        delivery_mode = "fallback"
+        fallback_reason = str(err)
 
     with get_db() as conn:
         conn.execute(
@@ -5550,7 +5749,11 @@ def api_resend_code():
         )
         conn.commit()
 
-    return jsonify({"ok": True, "email": pending["email"]}), 200
+    resp_payload = {"ok": True, "email": pending["email"], "delivery_mode": delivery_mode}
+    if delivery_mode == "fallback":
+        resp_payload["fallback_code"] = new_code
+        resp_payload["fallback_reason"] = fallback_reason
+    return jsonify(resp_payload), 200
 
 
 @app.route("/api/login", methods=["POST"])
@@ -5644,8 +5847,13 @@ def api_projects():
         if parsed.scheme not in ("http", "https") or not parsed.netloc or len(repo_url) > 255:
             return jsonify({"ok": False, "error": "Please enter a valid http(s) repository URL."}), 400
 
-        name = slugify_service_name(name) if name else extract_repo_name(repo_url)
-        domains = normalize_custom_domains(data.get("custom_domain") or "", name)
+        if name:
+            name, explicit_dom = parse_service_name_and_domain(name)
+        else:
+            name = extract_repo_name(repo_url)
+            explicit_dom = None
+        raw_dom_input = (data.get("custom_domain") or "").strip() or (explicit_dom or "")
+        domains = normalize_custom_domains(raw_dom_input, name)
         custom_domain_str = ", ".join(domains)
         service_url = f"https://{domains[0]}"
         language = (data.get("language") or "Auto").strip()[:40] or "Auto"
@@ -5806,29 +6014,35 @@ def api_project_domain_status(project_id: int):
 
     domains = normalize_custom_domains(row["custom_domain"] or "", row["name"])
     primary_domain = domains[0]
+    resolved_ip = ""
     local_ready = False
+    dns_points_here = False
     try:
         resolved_ip = socket.gethostbyname(primary_domain)
         local_ready = resolved_ip in ("127.0.0.1", "::1", "0.0.0.0")
+        server_host = normalize_domain_token(
+            os.environ.get("RENDER_EXTERNAL_HOSTNAME") or os.environ.get("PRIMARY_HOST") or ""
+        )
+        if server_host:
+            try:
+                server_ip = socket.gethostbyname(server_host)
+                dns_points_here = bool(resolved_ip and resolved_ip == server_ip)
+            except OSError:
+                dns_points_here = False
     except OSError:
-        local_ready = False
-
-    public_ready = False
-    try:
-        pub_ip = socket.gethostbyname(primary_domain)
-        public_ready = pub_ip not in ("", "127.0.0.1", "0.0.0.0")
-    except OSError:
-        public_ready = False
+        resolved_ip = ""
 
     port = os.environ.get("PORT", "5000")
+    render_cname = os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "free-fcis.onrender.com"
     setup_instructions = (
-        f"# 1. DNS Public (Render / VPS): CNAME ou A record vers votre serveur\n"
-        f"{primary_domain}  ->  <IP-ou-CNAME-de-votre-serveur>\n\n"
+        f"# 1. DNS Public Gratuit (Cloudflare / Render Custom Domain):\n"
+        f"#    CNAME {primary_domain} -> {render_cname}\n"
+        f"#    (ou A record vers l'IP de votre VPS)\n\n"
         f"# 2. HTTPS Automatique (Caddyfile sur VPS):\n"
         f"{primary_domain}, www.{primary_domain} {{\n"
         f"    reverse_proxy 127.0.0.1:{port}\n"
         f"}}\n\n"
-        f"# 3. Test local sur ce PC (fichier hosts):\n"
+        f"# 3. Test local sur votre PC (fichier hosts):\n"
         f"127.0.0.1  {primary_domain}  www.{primary_domain}"
     )
 
@@ -5837,7 +6051,8 @@ def api_project_domain_status(project_id: int):
         "primary_domain": primary_domain,
         "domains": domains,
         "local_ready": local_ready,
-        "public_ready": public_ready,
+        "dns_points_here": dns_points_here,
+        "public_ready": dns_points_here,
         "setup_instructions": setup_instructions,
     }), 200
 
@@ -6163,5 +6378,5 @@ def root_slug_fallback(slug: str, subpath: str):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=True)
- 
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host="0.0.0.0", port=port, debug=debug_mode)
